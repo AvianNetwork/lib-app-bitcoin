@@ -90,8 +90,10 @@ int apdu_dispatcher(const command_t *cmd) {
     return handler_hash_input_finalize_full(&buf, cmd->p1, cmd->p2);
 
   case INS_SIGN_MESSAGE:
-    PRINTF("Sign message\n");
-    if (!cmd->data) {
+    PRINTF("Sign message p1=%02x p2=%02x lc=%d\n", cmd->p1, cmd->p2, cmd->lc);
+    // For P1=0x80 (SIGN), data is optional (no data needed)
+    // For P1=0x00 (PREPARE), data is required
+    if (cmd->p1 != 0x80 && !cmd->data) {
       return io_send_sw(SW_INCORRECT_LENGTH);
     }
 
