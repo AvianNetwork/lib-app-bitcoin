@@ -33,7 +33,8 @@
 /**
  * Current state of an untrusted transaction hashing
  */
-enum transaction_state_e {
+enum transaction_state_e
+{
   /** No transaction in progress */
   TRANSACTION_NONE = 0x00,
   /** Transaction defined, waiting for an input to be hashed */
@@ -63,7 +64,8 @@ enum transaction_state_e {
 };
 typedef enum transaction_state_e transaction_state_t;
 
-enum output_parsing_state_e {
+enum output_parsing_state_e
+{
   OUTPUT_PARSING_NONE = 0x00,
   OUTPUT_PARSING_NUMBER_OUTPUTS = 0x01,
   OUTPUT_PARSING_OUTPUT = 0x02,
@@ -72,15 +74,18 @@ enum output_parsing_state_e {
 };
 typedef enum output_parsing_state_e output_parsing_state_t;
 
-typedef union multi_hash {
+typedef union multi_hash
+{
   cx_sha256_t sha256;
   cx_blake2b_t blake2b;
 } multi_hash;
 
-struct segwit_hash_s {
+struct segwit_hash_s
+{
   union multi_hash hashPrevouts;
 };
-struct segwit_cache_s {
+struct segwit_cache_s
+{
   unsigned char hashedPrevouts[32];
   unsigned char hashedSequence[32];
   unsigned char hashedOutputs[32];
@@ -89,7 +94,8 @@ struct segwit_cache_s {
 /**
  * Structure defining an operation on a transaction
  */
-struct transaction_context_s {
+struct transaction_context_s
+{
   /** Transient over signing components */
 
   /** Remaining number of inputs/outputs to process for this transaction */
@@ -115,7 +121,8 @@ struct transaction_context_s {
 };
 typedef struct transaction_context_s transaction_context_t;
 
-struct tmp_output_s {
+struct tmp_output_s
+{
   /** Change address if initialized */
   unsigned char changeAddress[20];
   /** Flag set if the change address was initialized */
@@ -129,7 +136,8 @@ struct tmp_output_s {
 };
 typedef struct tmp_output_s tmp_output_t;
 
-struct context_s {
+struct context_s
+{
   /** Index of the output to convert into a trusted input in a transaction */
   unsigned long int trustedInputIndex;
   /** (Integrity protected) transaction context */
@@ -144,7 +152,8 @@ struct context_s {
 
   /* Segregated Witness changes */
 
-  union {
+  union
+  {
     struct segwit_hash_s hash;
     struct segwit_cache_s cache;
   } segwit;
@@ -183,7 +192,8 @@ struct context_s {
 
   unsigned short hashedMessageLength;
 
-  union {
+  union
+  {
     tmp_output_t output;
   } tmpCtx;
 
@@ -210,13 +220,15 @@ typedef struct context_s context_t;
  * Structure to configure the bitcoin application for a given altcoin
  *
  */
-typedef enum coin_flags_e {
+typedef enum coin_flags_e
+{
   FLAG_PEERCOIN_UNITS = 1,
   FLAG_PEERCOIN_SUPPORT = 2,
   FLAG_SEGWIT_CHANGE_SUPPORT = 4
 } coin_flags_t;
 
-typedef enum coin_kind_e {
+typedef enum coin_kind_e
+{
   COIN_KIND_BITCOIN_TESTNET,
   COIN_KIND_BITCOIN,
   COIN_KIND_BITCOIN_CASH,
@@ -245,6 +257,7 @@ typedef enum coin_kind_e {
   COIN_KIND_LBRY,
   COIN_KIND_RESISTANCE,
   COIN_KIND_RAVENCOIN,
+  COIN_KIND_AVIAN,
   COIN_KIND_HYDRA,
   COIN_KIND_UNUSED
 } coin_kind_t;

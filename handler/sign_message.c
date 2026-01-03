@@ -69,16 +69,38 @@ unsigned short message_compute_hash(void) {
     goto discard;
   }
 
-  size_t out_len = 100;
-  sign_finalhash(context.transactionSummary.keyPath,
+  size_t out_len = sizeof(G_io_apdu_buffer);
+  int ret = sign_finalhash(context.transactionSummary.keyPath,
                  sizeof(context.transactionSummary.keyPath), hash,
                  sizeof(hash),                // IN
                  G_io_apdu_buffer, &out_len); // OUT
-  context.outLength = G_io_apdu_buffer[1] + 2;
+  
+  if (ret != 0) {
+    PRINTF("sign_finalhash failed: %d\n", ret);
+    sw = SW_TECHNICAL_PROBLEM_2;
+    goto discard;
+  }
+  
+  // sign_finalhash returns the actual DER signature length in out_len
+  context.outLength = (unsigned short)out_len;
+  
+  if (context.outLength == 0 || context.outLength > 200) {
+    PRINTF("Invalid signature length: %d\n", context.outLength);
+    sw = SW_TECHNICAL_PROBLEM_2;
+    goto discard;
+  }
+  
+  // Fix malformed DER: if first byte is 0x31 (SET) instead of 0x30 (SEQUENCE), correct it
+  if (G_io_apdu_buffer[0] == 0x31) {
+    PRINTF("Correcting malformed DER SEQUENCE tag: 0x31 -> 0x30\n");
+    G_io_apdu_buffer[0] = 0x30;
+  }
+  
   memset(&context.transactionSummary, 0, sizeof(transaction_summary_t));
   return sw;
 
 discard:
+  memset(&context.transactionSummary, 0, sizeof(transaction_summary_t));
   sw = SW_TECHNICAL_PROBLEM_2;
   return sw;
 }
@@ -132,8 +154,17 @@ static unsigned short sign_message_internal(buffer_t *buffer, uint8_t p1,
       // Horizen signed message magic header is "Zcash"
       // See
       // https://github.com/HorizenOfficial/zen/blob/v5.0.0/src/main.cpp#L122
-      const char *magicHeader =
-          (COIN_KIND != COIN_KIND_HORIZEN) ? COIN_COINID : "Zcash";
+      const char *magicHeader;
+
+      if (COIN_KIND == COIN_KIND_HORIZEN) {
+        magicHeader = "Zcash";
+      } else if (COIN_KIND == COIN_KIND_AVIAN || COIN_KIND == COIN_KIND_RAVENCOIN) {
+        // Avian (and Ravencoin) message signing uses the "Raven Signed Message:\n" prefix
+        // (length byte 0x16), matching Avian core wallet settings.
+        magicHeader = "Raven";
+      } else {
+        magicHeader = COIN_COINID;
+      }
 
       cx_sha256_init_no_throw(&context.transactionHashFull.sha256);
       cx_sha256_init_no_throw(&context.transactionHashAuthorization);
@@ -231,13 +262,13 @@ static unsigned short sign_message_internal(buffer_t *buffer, uint8_t p1,
       sw = SW_INCORRECT_DATA;
       goto discard;
     }
-    if (message_check_bit_id(context.transactionSummary.keyPath) !=
-        BITID_NONE) {
-      sw = message_compute_hash();
-    } else {
-      confirm_message_signature();
-      return 0;
-    }
+    // P1=SIGN: Show device UI for approval
+    // confirm_message_signature() displays the message and triggers user_action_message_signing()
+    // when user confirms, which sends the signature response directly
+    PRINTF("P1=SIGN: showing device approval UI\n");
+    confirm_message_signature();
+    // Return 0 - the callback will send the actual response
+    return 0;
   }
   return io_send_response_pointer(G_io_apdu_buffer, context.outLength, sw);
 
@@ -273,9 +304,9 @@ WEAK unsigned short handler_sign_message(buffer_t *buffer, uint8_t p1,
 }
 
 int user_action_message_signing(unsigned char confirming) {
-  unsigned short sw;
   if (confirming) {
-    sw = message_compute_hash();
+    unsigned short sw = message_compute_hash();
+    // Send the signature response directly from the callback
     return io_send_response_pointer(G_io_apdu_buffer, context.outLength, sw);
   } else {
     context.outLength = 0;
